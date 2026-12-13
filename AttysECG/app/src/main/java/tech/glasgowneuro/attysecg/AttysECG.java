@@ -1062,6 +1062,7 @@ public class AttysECG extends AppCompatActivity {
             dataRecorder.stopRec();
             setRecColour(Color.GRAY);
             enableMenuitems(true);
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // when recording stops so does the flag
         } else {
             showRecordingPresetDialog();
         }
@@ -1086,6 +1087,7 @@ public class AttysECG extends AppCompatActivity {
         if (dataRecorder.isRecording()) {
             setRecColour(Color.RED);
             enableMenuitems(false);
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // Keep screen on while recording so that recording doesn't shut down
             Toast.makeText(getApplicationContext(), "Recording: " + dataFilename, Toast.LENGTH_SHORT).show();
             Log.d(TAG, "Saving to " + file.getAbsolutePath());
         }

@@ -1055,32 +1055,74 @@ public class AttysECG extends AppCompatActivity {
         showPlotFragment();
     }
 
+    private int currentParticipantId = 1;
+
     private void toggleRec() {
         if (dataRecorder.isRecording()) {
             dataRecorder.stopRec();
             setRecColour(Color.GRAY);
             enableMenuitems(true);
         } else {
-            Date date = new Date();
-            SimpleDateFormat dateFormat =
-                    new SimpleDateFormat("yyyy-dd-MM-HH-mm-ss",Locale.US);
-            dataFilename = "attysecg-" + dateFormat.format(date) + ".tsv";
-            File file = new File(getBaseContext().getExternalFilesDir(null),dataFilename);
-            try {
-                dataRecorder.startRec(file);
-            } catch (Exception e) {
-                Toast.makeText(getApplicationContext(),
-                        "Could not save the file.",
-                        Toast.LENGTH_LONG).show();
-                Log.d(TAG, "Could not open data file: " + e.getMessage());
-                return;
-            }
-            if (dataRecorder.isRecording()) {
-                setRecColour(Color.RED);
-                enableMenuitems(false);
-                Log.d(TAG, "Saving to " + file.getAbsolutePath());
-            }
+            showRecordingPresetDialog();
         }
+    }
+
+    private void startRecordingWithPreset(String participantIdStr, String presetTag) {
+        Date date = new Date();
+        SimpleDateFormat dateFormat =
+                new SimpleDateFormat("yyyy-dd-MM-HH-mm-ss", Locale.US);
+        String pStr = participantIdStr.trim().isEmpty() ? "1" : participantIdStr.trim();
+        dataFilename = "P" + pStr + "_" + presetTag + "-" + dateFormat.format(date) + ".tsv";
+        File file = new File(getBaseContext().getExternalFilesDir(null), dataFilename);
+        try {
+            dataRecorder.startRec(file);
+        } catch (Exception e) {
+            Toast.makeText(getApplicationContext(),
+                    "Could not save the file.",
+                    Toast.LENGTH_LONG).show();
+            Log.d(TAG, "Could not open data file: " + e.getMessage());
+            return;
+        }
+        if (dataRecorder.isRecording()) {
+            setRecColour(Color.RED);
+            enableMenuitems(false);
+            Toast.makeText(getApplicationContext(), "Recording: " + dataFilename, Toast.LENGTH_SHORT).show();
+            Log.d(TAG, "Saving to " + file.getAbsolutePath());
+        }
+    }
+
+    private void showRecordingPresetDialog() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Select Recording Preset");
+
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(50, 40, 50, 10);
+
+        final android.widget.EditText inputParticipant = new android.widget.EditText(this);
+        inputParticipant.setHint("Participant ID (e.g. 1)");
+        inputParticipant.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        inputParticipant.setText(String.valueOf(currentParticipantId));
+        layout.addView(inputParticipant);
+
+        builder.setView(layout);
+
+        final String[] presets = {"Eyes Open", "Eyes Closed", "Meditation", "End of Session"};
+        final String[] presetTags = {"eyes_open", "eyes_closed", "meditation", "end_session"};
+
+        builder.setItems(presets, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                String pid = inputParticipant.getText().toString();
+                try {
+                    currentParticipantId = Integer.parseInt(pid);
+                } catch (Exception ignored) {}
+                startRecordingWithPreset(pid, presetTags[which]);
+            }
+        });
+
+        builder.setNegativeButton("Cancel", null);
+        builder.show();
     }
 
 

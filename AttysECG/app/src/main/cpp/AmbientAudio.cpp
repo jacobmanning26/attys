@@ -8,10 +8,13 @@ void AmbientAudio::start() {
     builder.setSampleRate(samplingRate)
             ->setDirection(oboe::Direction::Output)
             ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
-            ->setSharingMode(oboe::SharingMode::Exclusive)
+            ->setSharingMode(oboe::SharingMode::Shared)
+            ->setUsage(oboe::Usage::Media)
+            ->setContentType(oboe::ContentType::Music)
             ->setFormat(oboe::AudioFormat::Float)
             ->setChannelCount(oboe::ChannelCount::Stereo)
-            ->setDataCallback(&myCallback);
+            ->setDataCallback(&myCallback)
+            ->setErrorCallback(&myCallback);
 
     oboe::Result result = builder.openStream(mStream);
     if (result != oboe::Result::OK) {
@@ -70,12 +73,23 @@ void AmbientAudio::AudioSource::fillBuffer(AmbientAudio::FrameData *buffer, int 
     if (!isPlaying || wave.empty()) return;
     FrameData* p = buffer;
     if (!loopPlaying) {
+        const size_t totalFrames = wave.size();
+        const size_t fadeInFrames = samplingRate / 10;   // 100ms fade-in
+        const size_t fadeOutFrames = samplingRate / 5;   // 200ms fade-out
+
         for (int i = 0; i < numFrames; ++i) {
-            p->left += wave[offset].left * gain;
-            p->right += wave[offset].right * gain;
+            float env = 1.0f;
+            if (offset < fadeInFrames) {
+                env = (float)offset / (float)fadeInFrames;
+            } else if (offset > totalFrames - fadeOutFrames) {
+                env = (float)(totalFrames - offset) / (float)fadeOutFrames;
+            }
+
+            p->left += wave[offset].left * gain * env;
+            p->right += wave[offset].right * gain * env;
             p++;
             offset++;
-            if (offset >= wave.size()) {
+            if (offset >= totalFrames) {
                 offset = 0;
                 isPlaying = false;
                 ALOGV("Stopped playing");
@@ -140,10 +154,11 @@ AmbientAudio::MyCallback::onAudioReady(oboe::AudioStream *audioStream,
     }
 
     if (ambientAudio->hrBuffer.size() == buffersize) {
+        // Trigger sound when heart rate is DECREASING (relaxation)
         if (
-                (ambientAudio->hrBuffer[0] < ambientAudio->hrBuffer[1]) &&
-                (ambientAudio->hrBuffer[1] < ambientAudio->hrBuffer[2]) &&
-                (ambientAudio->hrBuffer[2] < ambientAudio->hrBuffer[3])
+                (ambientAudio->hrBuffer[0] > ambientAudio->hrBuffer[1]) &&
+                (ambientAudio->hrBuffer[1] > ambientAudio->hrBuffer[2]) &&
+                (ambientAudio->hrBuffer[2] > ambientAudio->hrBuffer[3])
                 ) {
             int i = (int)(random() % (long)numOfWaveSounds);
             ambientAudio->waveSounds[i].play(false);
@@ -161,4 +176,13 @@ AmbientAudio::MyCallback::onAudioReady(oboe::AudioStream *audioStream,
     ambientAudio->backgroundSound.fillBuffer(outputData, numFrames);
 
     return DataCallbackResult::Continue;
+}
+
+void AmbientAudio::MyCallback::onErrorAfterClose(oboe::AudioStream *audioStream, oboe::Result error) {
+    if (error == oboe::Result::ErrorDisconnected) {
+        ALOGV("Audio endpoint disconnected (e.g. headphones plugged/unplugged). Restarting stream...");
+        if (ambientAudio) {
+            ambientAudio->start();
+        }
+    }
 }

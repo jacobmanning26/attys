@@ -35,10 +35,11 @@ private:
         float right;
     };
 
-    class MyCallback : public oboe::AudioStreamDataCallback {
+    class MyCallback : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
     public:
         oboe::DataCallbackResult
         onAudioReady(oboe::AudioStream *audioStream, void *audioData, int32_t numFrames) override;
+        void onErrorAfterClose(oboe::AudioStream *audioStream, oboe::Result error) override;
         AmbientAudio* ambientAudio = nullptr;
     };
 
